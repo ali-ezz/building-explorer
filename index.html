@@ -652,10 +652,31 @@ const BLD_LAYER = 'building_footprints';
 // Buildings does not cover China or most of the global north. Overture has 3,819 in
 // Beijing and 5,118 in Paris via OpenStreetMap, but roughly half of VIDA's density
 // in dense informal fabric. Neither is sufficient alone, so both are drawn.
-const PMTOVT = 'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/2026-07-22.0/buildings.pmtiles';
-const TILEBASE = 'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/2026-07-22.0/';
-const PMTROAD  = TILEBASE + 'transportation.pmtiles';
-const PMTDIV   = TILEBASE + 'divisions.pmtiles';
+/* ---------- WHICH OVERTURE RELEASE ----------
+   Overture keeps only its most recent releases online, so a hard-coded release
+   stops answering after about two months and roads, names and Overture buildings
+   all disappear with it. The current release is read from Overture's own STAC
+   catalogue; OVT_FALLBACK is used only when that lookup fails. */
+const OVT_FALLBACK = '2026-11-18.0';
+const OVT_TILES = 'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/';
+const ovtRelease = fetch('https://stac.overturemaps.org/catalog.json',
+    {signal: AbortSignal.timeout(4000)})
+  .then(r => r.json())
+  .then(c => /^\d{4}-\d{2}-\d{2}\.\d+$/.test(c.latest) ? c.latest : OVT_FALLBACK)
+  .catch(() => OVT_FALLBACK);
+/* A PMTiles source that waits for that answer before its first read, so the map
+   never asks for a release that is not there. */
+function ovtArchive(theme){
+  let file = null;
+  return new pmtiles.PMTiles({
+    getKey: () => 'overture-' + theme,
+    getBytes: async (...range) => {
+      const release = await ovtRelease;
+      file = file || new pmtiles.FetchSource(OVT_TILES + release + '/' + theme + '.pmtiles');
+      return file.getBytes(...range);
+    }
+  });
+}
 /* ---------- WHY THERE IS NO LAND COVER, LAND USE OR PLACES LAYER ----------
    There was. Overture's base.pmtiles (195 GB) and places.pmtiles (19 GB) were
    both CORS-verified and both wired in. They have been REMOVED, and the reason
@@ -894,6 +915,7 @@ let yearIdx = YEARS.length - 1;
 
 const proto = new pmtiles.Protocol();
 maplibregl.addProtocol('pmtiles', proto.tile);
+['buildings','transportation','divisions'].forEach(t => proto.add(ovtArchive(t)));
 
 function wbUrl(y){
   return (BASEMAPS[y]||BASEMAPS[YEARS[YEARS.length-1]])
@@ -909,9 +931,9 @@ const map = new maplibregl.Map({
       sat:{type:'raster', tiles:[wbUrl(YEARS[YEARS.length-1])], tileSize:256, maxzoom:17,
            attribution:'Esri · Google Open Buildings + Microsoft via VIDA · Overture Maps, incl. data © OpenStreetMap contributors'},
       bld:{type:'vector', url:'pmtiles://'+PMT},
-      ovt:{type:'vector', url:'pmtiles://'+PMTOVT},
-      rds:{type:'vector', url:'pmtiles://'+PMTROAD},
-      div:{type:'vector', url:'pmtiles://'+PMTDIV},
+      ovt:{type:'vector', url:'pmtiles://overture-buildings'},
+      rds:{type:'vector', url:'pmtiles://overture-transportation'},
+      div:{type:'vector', url:'pmtiles://overture-divisions'},
       selsrc:{type:'geojson', data:{type:'FeatureCollection',features:[]}},
       boxsrc:{type:'geojson', data:{type:'FeatureCollection',features:[]}}
     },
@@ -1251,7 +1273,7 @@ document.addEventListener('keydown', e => {
    A LAYERS config once drove a set of toggles for road names and place names,
    and before that a CONTEXT radio group for land cover, water, natural land,
    land use and places. The context group went first, on measurement — see the
-   note above PMTOVT: over dense Imbaba those five layers knew about eight
+   note on the removed layers, above: over dense Imbaba those five layers knew about eight
    features between them. Then the road/place toggles went too, and what was
    left was a config object, a UI builder and a visibility setter all pointing
    at a #lyrlist element that no longer existed in the markup, so buildLayerUI()
