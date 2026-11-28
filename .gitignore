@@ -1,0 +1,16 @@
+# OS and editor files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# Tooling
+node_modules/
+__pycache__/
+*.log
+
+# Local test imagery and files exported by the app
+*.tif
+*.tiff
+*.zip
