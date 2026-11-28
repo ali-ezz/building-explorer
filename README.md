@@ -5,15 +5,11 @@ them in the browser.
 
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-6fcf97)](LICENSE)
 [![Version](https://img.shields.io/badge/version-1.1.3-4d9fe8)](CHANGELOG.md)
-[![Single file](https://img.shields.io/badge/single_file-277_KB-8593a6)](index.html)
+[![Single file](https://img.shields.io/badge/single_file-278_KB-8593a6)](index.html)
 [![No build step](https://img.shields.io/badge/build_step-none-8593a6)](#setup-and-run)
 [![Built at NARSS](https://img.shields.io/badge/built_at-NARSS-e0a34a)](#credits-and-data-sources)
 
 **Live:** <https://ali-ezz.github.io/building-explorer/>
-
-> **Known problem, checked 28 November 2026:** the live page loads but stays on the
-> "Starting the map…" screen. The committed code asks for Overture Maps release
-> `2026-07-22.0`, which now returns HTTP 404.
 
 ![The explorer over Imbaba, Giza: building outlines on satellite imagery, one building selected, and its measurements in the side panel](docs/images/preview.jpg)
 
@@ -89,6 +85,10 @@ flowchart LR
     B --> Z[ZIP export]
 ```
 
+Overture keeps only recent releases online, so the page reads the current release name from
+Overture's STAC catalogue. If that lookup fails, it uses the release written in the code
+(`2026-11-18.0`).
+
 Map rendering uses MapLibre GL JS 4.7.1 and PMTiles 3.2.0. geotiff.js 2.1.3 and ONNX
 Runtime Web 1.20.1 are loaded only when a feature needs them. Where two footprint sources
 cover the same view, the app draws the denser one, and the other can be switched on under
@@ -108,8 +108,7 @@ python3 -m http.server 8765
 ```
 
 Then open <http://localhost:8765/index.html>. To host it, serve `index.html` from any
-static web server. The known problem above also applies to a local copy of the committed
-file.
+static web server.
 
 Once the map loads:
 
@@ -145,18 +144,17 @@ That research repository is private, so **these numbers cannot be checked from h
 
 ## What was checked, and what is not verified
 
-Checked on 28 November 2026 with headless Chromium:
+Checked on 28 November 2026 with headless Chromium, on a local copy of this version:
 
-- **Committed version (live page):** the page returns HTTP 200 but does not get past the
-  loading screen, and the three Overture files return 404.
-- **Local copy with an unpublished change** that selects the current Overture release (not
-  part of this repository): over Imbaba, clicking a building, selecting an area and
-  downloading the ZIP worked, with no page errors. The ZIP held the two masks with their
-  world and `.prj` files, GeoJSON, CSV and a README.
+- The map loaded Overture release `2026-11-18.0`, with no HTTP errors and no page errors.
+- Over Imbaba, clicking a building opened its record, and selecting an area produced the
+  area report with street access figures.
+- The downloaded ZIP held the two masks with their world and `.prj` files, GeoJSON, CSV
+  and a README.
 
 Not verified:
 
-- Any feature in the committed version, because the map does not finish loading.
+- The fallback release used when the STAC lookup fails.
 - Imagery history, "Sharpest here", search, find-me, transliterated names, light theme.
 - Loading your own GeoTIFF, JPEG or polygons, and the segmentation model.
 - Phones, tablets, and browsers other than Chromium.
@@ -165,8 +163,11 @@ Not verified:
 
 ## Limitations
 
-- The app depends on third-party services. If one removes or moves a file, features stop
-  working, as in the known problem above.
+- The app depends on third-party services. If one removes or moves a file, features can
+  stop working, and the page can stay on the "Starting the map…" screen. This happened when
+  a fixed Overture release was removed.
+- The fallback Overture release will also be removed in time. After that, loading depends
+  on the STAC lookup succeeding within 4 seconds.
 - Coverage differs by place and source. Some areas have few or no footprints.
 - Building outlines and imagery can be from different dates.
 - A footprint cannot be positioned better than the imagery it was traced from.
